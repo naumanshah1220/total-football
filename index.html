@@ -510,6 +510,13 @@ const SCEN=[
  ['ENG','GER',2,2,"118'","Extra time. They break — steal it back and win it."],
  ['BRA','ITA',2,2,"120'","The final. Last kick of the game. Lift the cup."]
 ];
+// per-match kits — each nation gets a strip from the Kenney colour set (keeper stays white);
+// if both teams share a colour the away side switches to a contrast strip.
+const TEAMCOLOR={ ENG:'red',WAL:'red',ITA:'blue',ESP:'red',NED:'red',BEL:'red',POR:'red',CRO:'red',BRA:'green',URU:'blue',ARG:'blue',CHI:'red',GER:'green',POL:'red',FRA:'blue',MAR:'red',JPN:'blue',MEX:'green',USA:'blue',KOR:'red',QAT:'red',NGA:'green',GHA:'red' };
+const KITSPR={ red:SPR.red, blue:SPR.blue, green:SPR.green };
+const contrastColor=c=> c==='blue'?'red':(c==='green'?'red':'blue');     // away strip when it clashes with home
+function matchKits(i){ const s=SCEN[i]||SCEN[0]; const home=TEAMCOLOR[s[0]]||'blue'; let away=TEAMCOLOR[s[1]]||'red'; if(away===home) away=contrastColor(home); return {home,away}; }
+const CROWD_GROUP={ red:[4,5,6,7,12,14], green:[0,8,9,10,11], blue:[1,2,3,13,15] };   // crowd head indices by colour (measured) — for a home-tinted stand
 function updateScoreboard(i, scored){ const s=SCEN[i]||SCEN[0];
   sbHome.textContent=s[0]; sbAway.textContent=s[1]; sbAs.textContent=s[3]; sbClock.textContent=s[4];
   sbHs.textContent = s[2] + (scored?1:0);
@@ -527,6 +534,10 @@ function loadLevel(i){
   concedeDist = level.concede ? bfsSet(level.concede) : null;   // carrier's distance-to-goal on the real (orthogonal) edges
   // give chasers a spawn + carriers a _face default
   opps = level.opponents.map(o=>({ ...o, node:o.node||(o.route?o.route[0]:null), face:[0,1], removed:false, spawn:o.node, fi:(o.start||0), locked:null }));
+  const kits=matchKits(i), homeColor=kits.home, awayColor=kits.away;     // this match's strips
+  { const gH=130+((i*53)%46)-23, gL=30+((i*29)%14);                       // a distinct pitch shade per match
+    document.documentElement.style.setProperty('--panel', `hsl(${gH} 42% ${gL}%)`);
+    document.documentElement.style.setProperty('--panel-edge', `hsl(${gH} 47% ${Math.max(12,gL-9)}%)`); }
 
   const bb=level.bounds, xs=Object.values(nodes).map(n=>n[0]), ys=Object.values(nodes).map(n=>n[1]);
   const minX=bb?bb[0]:Math.min(...xs), minY=bb?bb[1]:Math.min(...ys), maxX=bb?bb[2]:Math.max(...xs), maxY=bb?bb[3]:Math.max(...ys);
@@ -545,8 +556,10 @@ function loadLevel(i){
       const gh=make('g',{class:'bobH'}); gh.style.animationDuration=dur+'s'; gh.style.animationDelay=del+'s'; HG.push(gh); }
     const HX0=16-(BROWN+FENCE), HX1=W-16+(BROWN+FENCE), HY0=16-(BROWN+FENCE), HY1=H-16+(BROWN+FENCE), SP=16;
     let sd=3; const rnd=()=>{sd=(sd*9301+49297)%233280;return sd/233280;};
+    const hgrp=CROWD_GROUP[homeColor];
     const fan=(x,y,deg,vert)=>{ const grp=(vert?VG:HG)[Math.floor(rnd()*NPH)];
-      const g=make('g',{transform:`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${deg})`}); g.appendChild(make('image',{x:-8,y:-8,width:16,height:16,href:CROWD[Math.floor(rnd()*CROWD.length)]})); grp.appendChild(g); };
+      const ci=(hgrp && rnd()<0.5) ? hgrp[Math.floor(rnd()*hgrp.length)] : Math.floor(rnd()*CROWD.length);   // ~half the stand wears the home colour
+      const g=make('g',{transform:`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${deg})`}); g.appendChild(make('image',{x:-8,y:-8,width:16,height:16,href:CROWD[ci]})); grp.appendChild(g); };
     // single ring pass: one seat per cell, skip the pitch interior — no gaps, no corner double-fill
     for(let y=-PAD+8;y<H+PAD-6;y+=SP) for(let x=-PAD+8;x<W+PAD-6;x+=SP){
       if(x>HX0+2 && x<HX1-2 && y>HY0+2 && y<HY1-2) continue;   // inside the pitch wall — leave empty
@@ -601,10 +614,10 @@ function loadLevel(i){
     inner.appendChild(make('ellipse',{cx:0,cy:11,rx:9,ry:3,fill:'url(#halftone)'}));   // halftone grounded shadow
     const sp=make('g',{class:'spr'}); sp.appendChild(make('image',{x:-10,y:-15,width:20,height:30,href:sprite,preserveAspectRatio:'xMidYMid meet'})); inner.appendChild(sp);
     G.appendChild(inner); svg.appendChild(G); return {G,inner,sp}; };
-  oppGs = opps.map(o=>{ const sprite=o.type==='keeper'?SPR.white:SPR.red; const p=mkPiece(sprite);
+  oppGs = opps.map(o=>{ const sprite=o.type==='keeper'?SPR.white:KITSPR[awayColor]; const p=mkPiece(sprite);
     if(o.type==='carrier'){ p.inner.insertBefore(make('circle',{class:'haveball',r:14,cy:-1,fill:'rgba(255,255,255,0.10)',stroke:'rgba(255,255,255,0.5)','stroke-width':1.5,'stroke-dasharray':'2.5 3'}), p.inner.firstChild); }   // soft "has the ball" highlight, behind the sprite
     return p; });
-  const pl=mkPiece(SPR.blue); playerG=pl.G; playerInner=pl.inner;
+  const pl=mkPiece(KITSPR[homeColor]); playerG=pl.G; playerInner=pl.inner;
   ballG=make('g',{class:'ballG'}); ballG.appendChild(make('ellipse',{cx:0,cy:5,rx:5,ry:1.8,fill:'url(#halftone)'})); ballImg=make('image',{x:-6,y:-6,width:12,height:12,href:SPR.ball}); ballG.appendChild(ballImg); svg.appendChild(ballG);
   posEls=[playerG, ...oppGs.map(p=>p.G), ballG]; posEls.forEach(e=>{ e._dx=undefined; e._dy=undefined; });
   fxLayer=make('g',{}); svg.appendChild(fxLayer);
