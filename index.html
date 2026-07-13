@@ -187,7 +187,7 @@
       <div class="controls">
         <button id="undo">↶ Undo</button>
         <button id="restart">⟲ Restart</button>
-        <button id="solve">▶ Line</button>
+        <button id="solve">▶ Show Me</button>
         <button id="next">Next ▶</button>
       </div>
     </div>
@@ -700,7 +700,7 @@ const GOAL_EN=[1,2,3,4,5,6].map(i=>'audio/goal_en_'+i+'.mp3');
 const GOAL_ES=[1,2,3,4,5].map(i=>'audio/goal_es_'+i+'.mp3');
 const SPANISH=new Set(['ESP','MEX','ARG','CHI','URU']);   // home nation -> Spanish commentary; everyone else English
 // per-sound volumes — tune live with ?mix=1, then bake the final numbers here
-let MIX={ ambience:0.04, kick:0.32, cheer:0.19, boo:0.28, whistle:0.34, commentary:0.35 };
+let MIX={ ambience:0.06, kick:0.32, cheer:0.19, boo:0.28, whistle:0.34, commentary:0.35 };
 try{ const sv=JSON.parse(localStorage.getItem('tf_mix')||'null'); if(sv){ if(sv.goal!=null&&sv.commentary==null) sv.commentary=sv.goal; delete sv.goal; MIX=Object.assign(MIX,sv); } }catch(e){}
 const BUFS={};
 async function loadBuf(url){ if(BUFS[url])return BUFS[url]; const r=await fetch(url); const ab=await r.arrayBuffer(); BUFS[url]=await actx.decodeAudioData(ab); return BUFS[url]; }
